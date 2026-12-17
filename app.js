@@ -1,405 +1,154 @@
-:root {
-  --bg: #09090b;
-  --panel: #111116;
-  --panel-2: #17171e;
-  --border: rgba(255, 255, 255, 0.09);
-  --border-strong: rgba(255, 255, 255, 0.18);
-  --text: #f4f4f6;
-  --muted: #a1a1aa;
-  --accent: #34d399;
-  --danger: #f87171;
-  --radius: 14px;
+const HISTORY_KEY = "freelancerate_history_v1";
+const PAGE_UNIT_PRICE = 250000;
+
+let history = JSON.parse(localStorage.getItem(HISTORY_KEY)) || [];
+
+function formatVND(num) {
+  return Math.round(num).toLocaleString("vi-VN") + " đ";
 }
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => el.classList.remove("show"), 2200);
 }
 
-body {
-  background: var(--bg);
-  color: var(--text);
-  font-family: "Inter", system-ui, -apple-system, sans-serif;
-  line-height: 1.55;
-  min-height: 100vh;
+function getQuoteData() {
+  const clientName = document.getElementById("clientName").value.trim() || "Dự án chưa đặt tên";
+  const typeSelect = document.getElementById("projectType");
+  const selectedOption = typeSelect.options[typeSelect.selectedIndex];
+
+  const typeLabel = selectedOption.textContent.split(" (")[0];
+  const basePrice = Number(selectedOption.dataset.price);
+  const baseDays = Number(selectedOption.dataset.days);
+
+  const pages = Math.max(1, parseInt(document.getElementById("pages").value, 10) || 1);
+  const extraPages = Math.max(0, pages - 1);
+  const pagesPrice = extraPages * PAGE_UNIT_PRICE;
+  const pagesDays = Math.floor(extraPages / 2);
+
+  const addons = Array.from(document.querySelectorAll(".addon:checked")).map(el => ({
+    name: el.dataset.name,
+    price: Number(el.dataset.price),
+    days: Number(el.dataset.days)
+  }));
+
+  const addonsPrice = addons.reduce((s, a) => s + a.price, 0);
+  const addonsDays = addons.reduce((s, a) => s + a.days, 0);
+
+  const urgencySelect = document.getElementById("urgency");
+  const urgencyMultiplier = Number(urgencySelect.value);
+  const urgencyLabel = urgencySelect.options[urgencySelect.selectedIndex].textContent;
+
+  const subtotal = basePrice + pagesPrice + addonsPrice;
+  const totalPrice = subtotal * urgencyMultiplier;
+  const rawDays = baseDays + pagesDays + addonsDays;
+  const totalDays = Math.max(2, Math.ceil(rawDays / (urgencyMultiplier === 1 ? 1 : urgencyMultiplier)));
+
+  return {
+    clientName,
+    typeLabel,
+    pages,
+    urgencyLabel,
+    urgencyMultiplier,
+    subtotal,
+    totalPrice,
+    totalDays,
+    addons
+  };
 }
 
-.mono {
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+function calculate() {
+  const q = getQuoteData();
+
+  document.getElementById("totalPrice").textContent = formatVND(q.totalPrice);
+  document.getElementById("priceBreakdown").textContent =
+    q.urgencyMultiplier > 1
+      ? `Tạm tính ${formatVND(q.subtotal)} × hệ số ${q.urgencyMultiplier}`
+      : `Bao gồm ${q.pages} trang & ${q.addons.length} tính năng`;
+
+  document.getElementById("totalDays").textContent = `${q.totalDays} ngày`;
+  document.getElementById("urgencyNote").textContent = q.urgencyLabel;
+
+  const addonLines = q.addons.length
+    ? q.addons.map(a => `- ${a.name}: +${formatVND(a.price)}`).join("\n")
+    : "- Không có tính năng bổ sung";
+
+  const previewText = [
+    `BÁO GIÁ DỰ ÁN: ${q.clientName}`,
+    `Loại sản phẩm: ${q.typeLabel}`,
+    `Số trang / màn hình: ${q.pages}`,
+    `Tiến độ: ${q.urgencyLabel}`,
+    `Tính năng kèm theo:`,
+    addonLines,
+    `--------------------------------`,
+    `TỔNG CHI PHÍ ƯỚC TÍNH: ${formatVND(q.totalPrice)}`,
+    `THỜI GIAN DỰ KIẾN: ${q.totalDays} ngày làm việc`
+  ].join("\n");
+
+  document.getElementById("quotePreview").textContent = previewText;
 }
 
-.accent {
-  color: var(--accent);
+function copyQuote() {
+  const text = document.getElementById("quotePreview").textContent;
+  navigator.clipboard.writeText(text)
+    .then(() => showToast("Đã sao chép bản báo giá"))
+    .catch(() => showToast("Không thể sao chép tự động"));
 }
 
-.muted {
-  color: var(--muted);
-  font-size: 0.82rem;
+function saveQuote() {
+  const q = getQuoteData();
+  history.unshift({
+    id: Date.now(),
+    clientName: q.clientName,
+    typeLabel: q.typeLabel,
+    totalPrice: q.totalPrice,
+    totalDays: q.totalDays,
+    createdAt: new Date().toLocaleDateString("vi-VN")
+  });
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+  renderHistory();
+  showToast("Đã lưu báo giá vào lịch sử");
 }
 
-.ambient {
-  position: fixed;
-  top: -160px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 760px;
-  height: 340px;
-  background: radial-gradient(circle, rgba(52, 211, 153, 0.13), transparent 70%);
-  pointer-events: none;
+function deleteQuote(id) {
+  history = history.filter(item => item.id !== id);
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+  renderHistory();
 }
 
-.container {
-  position: relative;
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 0 20px;
+function clearHistory() {
+  if (!history.length) return;
+  history = [];
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+  renderHistory();
+  showToast("Đã xóa lịch sử báo giá");
 }
 
-.header {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  backdrop-filter: blur(12px);
-  background: rgba(9, 9, 11, 0.78);
-  border-bottom: 1px solid var(--border);
-}
+function renderHistory() {
+  const list = document.getElementById("historyList");
+  document.getElementById("historyCount").textContent = `${history.length} bản`;
 
-.header-inner {
-  height: 62px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: 700;
-}
-
-.dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 12px var(--accent);
-}
-
-.badge {
-  font-size: 0.75rem;
-  color: var(--accent);
-  background: rgba(52, 211, 153, 0.12);
-  border: 1px solid rgba(52, 211, 153, 0.28);
-  padding: 2px 9px;
-  border-radius: 999px;
-}
-
-.actions {
-  display: flex;
-  gap: 8px;
-}
-
-.btn {
-  border: 1px solid transparent;
-  border-radius: 9px;
-  padding: 8px 14px;
-  font-size: 0.88rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: 0.15s ease;
-}
-
-.btn-primary {
-  background: var(--accent);
-  color: #052e16;
-}
-
-.btn-primary:hover {
-  filter: brightness(1.06);
-}
-
-.btn-ghost {
-  background: transparent;
-  border-color: var(--border);
-  color: var(--muted);
-}
-
-.btn-ghost:hover {
-  color: var(--text);
-  border-color: var(--border-strong);
-}
-
-.full-btn {
-  width: 100%;
-  margin-top: 16px;
-  padding: 10px 14px;
-}
-
-.hero {
-  padding: 36px 0 24px;
-}
-
-.eyebrow {
-  font-family: "JetBrains Mono", monospace;
-  font-size: 0.74rem;
-  letter-spacing: 0.05em;
-  color: var(--accent);
-  margin-bottom: 8px;
-}
-
-.hero h1 {
-  font-size: clamp(1.7rem, 3.4vw, 2.35rem);
-  letter-spacing: -0.02em;
-  margin-bottom: 10px;
-}
-
-.lead {
-  color: var(--muted);
-  max-width: 760px;
-}
-
-.lead strong {
-  color: var(--text);
-}
-
-.workspace {
-  display: grid;
-  grid-template-columns: 400px 1fr;
-  gap: 18px;
-  margin-bottom: 24px;
-  align-items: start;
-}
-
-@media (max-width: 900px) {
-  .workspace {
-    grid-template-columns: 1fr;
+  if (!history.length) {
+    list.innerHTML = `<p class="empty">Chưa có báo giá nào được lưu.</p>`;
+    return;
   }
+
+  list.innerHTML = history.map(item => `
+    <div class="history-item">
+      <div>
+        <strong>${item.clientName}</strong>
+        <div class="history-meta">${item.typeLabel} • ${item.totalDays} ngày • ${item.createdAt}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span class="mono accent">${formatVND(item.totalPrice)}</span>
+        <button class="del-btn" onclick="deleteQuote(${item.id})" title="Xóa">✕</button>
+      </div>
+    </div>
+  `).join("");
 }
 
-.right-col {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 14px;
-}
-
-.kpi-card {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.kpi-label {
-  font-size: 0.82rem;
-  color: var(--muted);
-}
-
-.kpi-card strong {
-  font-size: 1.65rem;
-}
-
-.kpi-card small {
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-
-.panel {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 20px;
-}
-
-.panel h2 {
-  font-size: 1.05rem;
-  margin-bottom: 8px;
-}
-
-label {
-  display: block;
-  font-size: 0.82rem;
-  color: var(--muted);
-  margin: 12px 0 5px;
-}
-
-input[type="text"],
-input[type="number"],
-select {
-  width: 100%;
-  background: var(--panel-2);
-  border: 1px solid var(--border);
-  color: var(--text);
-  padding: 9px 11px;
-  border-radius: 8px;
-  font-size: 0.9rem;
-}
-
-input:focus,
-select:focus {
-  outline: none;
-  border-color: var(--accent);
-}
-
-.two-col {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-.checks {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 6px;
-}
-
-.check-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  padding: 9px 11px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--panel-2);
-  cursor: pointer;
-  color: var(--text);
-  font-size: 0.86rem;
-}
-
-.check-item span {
-  flex: 1;
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.check-item em {
-  font-style: normal;
-  color: var(--accent);
-  font-size: 0.8rem;
-}
-
-.quote-box {
-  background: var(--panel-2);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 14px;
-  font-size: 0.82rem;
-  line-height: 1.65;
-  white-space: pre-wrap;
-  color: var(--text);
-}
-
-.table-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 10px;
-}
-
-.history-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.history-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  padding: 12px;
-  border-radius: 10px;
-  background: var(--panel-2);
-  border: 1px solid var(--border);
-  font-size: 0.86rem;
-}
-
-.history-meta {
-  color: var(--muted);
-  font-size: 0.78rem;
-  margin-top: 2px;
-}
-
-.del-btn {
-  background: transparent;
-  border: none;
-  color: var(--muted);
-  cursor: pointer;
-  padding: 4px 8px;
-  border-radius: 6px;
-}
-
-.del-btn:hover {
-  color: var(--danger);
-  background: rgba(248, 113, 113, 0.12);
-}
-
-.empty {
-  color: var(--muted);
-  font-size: 0.86rem;
-  padding: 12px 0;
-}
-
-.econ-box {
-  margin-bottom: 52px;
-}
-
-.econ-grid {
-  margin-top: 12px;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 16px;
-}
-
-.econ-grid h3 {
-  font-size: 0.92rem;
-  margin-bottom: 6px;
-  color: var(--accent);
-}
-
-.econ-grid p {
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-
-code {
-  font-family: "JetBrains Mono", monospace;
-  font-size: 0.82em;
-  background: var(--panel-2);
-  padding: 1px 5px;
-  border-radius: 5px;
-  color: var(--text);
-}
-
-.toast {
-  position: fixed;
-  bottom: 20px;
-  right: 20px;
-  background: var(--panel-2);
-  color: var(--text);
-  border: 1px solid var(--border-strong);
-  padding: 10px 15px;
-  border-radius: 9px;
-  font-size: 0.85rem;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s;
-}
-
-.toast.show {
-  opacity: 1;
-}
+calculate();
+renderHistory();
