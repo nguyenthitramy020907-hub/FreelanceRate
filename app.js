@@ -88,6 +88,13 @@ function calculate(isFirstLoad) {
   document.getElementById("totalDays").textContent = `${q.totalDays} ngày`;
   document.getElementById("urgencyNote").textContent = q.urgencyLabel;
 
+  if (!hasQuote) {
+    document.getElementById("totalPrice").textContent = "—";
+    document.getElementById("totalDays").textContent = "—";
+    document.getElementById("priceBreakdown").textContent = "Chưa có báo giá";
+    document.getElementById("urgencyNote").textContent = "Chưa có báo giá";
+  }
+
   const addonLines = q.addons.length
     ? q.addons.map(a => `- ${a.name}: +${formatVND(a.price)}`).join("\n")
     : "- Không có tính năng bổ sung";
