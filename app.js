@@ -1,8 +1,6 @@
 const HISTORY_KEY = "freelancerate_history_v1";
 const PAGE_UNIT_PRICE = 250000;
 const MAX_PAGES = 30;
-// ĐIỀN SỐ ZALO CỦA NHÓM vào giữa hai dấu nháy, ví dụ "09xxxxxxxx"
-const ZALO_PHONE = "";
 
 let history = JSON.parse(localStorage.getItem(HISTORY_KEY)) || [];
 
@@ -28,15 +26,6 @@ function fixPages() {
   const input = document.getElementById("pages");
   input.value = getQuoteData().pages;
   calculate();
-}
-
-function contactZalo() {
-  if (!ZALO_PHONE) return showToast("Chưa cài đặt số Zalo liên hệ");
-  const text = document.getElementById("quotePreview").textContent;
-  window.open("https://zalo.me/" + ZALO_PHONE, "_blank");
-  navigator.clipboard.writeText(text)
-    .then(() => showToast("Đã sao chép báo giá, hãy dán vào Zalo"))
-    .catch(() => showToast("Hãy sao chép báo giá rồi gửi qua Zalo"));
 }
 
 function getQuoteData() {
