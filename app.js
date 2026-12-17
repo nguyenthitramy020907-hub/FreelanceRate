@@ -1,5 +1,8 @@
 const HISTORY_KEY = "freelancerate_history_v1";
 const PAGE_UNIT_PRICE = 250000;
+const MAX_PAGES = 30;
+// ĐIỀN SỐ ZALO CỦA NHÓM vào giữa hai dấu nháy, ví dụ "09xxxxxxxx"
+const ZALO_PHONE = "";
 
 let history = JSON.parse(localStorage.getItem(HISTORY_KEY)) || [];
 
@@ -15,6 +18,27 @@ function showToast(msg) {
   showToast._t = setTimeout(() => el.classList.remove("show"), 2200);
 }
 
+function escapeHTML(text) {
+  const el = document.createElement("div");
+  el.textContent = text;
+  return el.innerHTML;
+}
+
+function fixPages() {
+  const input = document.getElementById("pages");
+  input.value = getQuoteData().pages;
+  calculate();
+}
+
+function contactZalo() {
+  if (!ZALO_PHONE) return showToast("Chưa cài đặt số Zalo liên hệ");
+  const text = document.getElementById("quotePreview").textContent;
+  window.open("https://zalo.me/" + ZALO_PHONE, "_blank");
+  navigator.clipboard.writeText(text)
+    .then(() => showToast("Đã sao chép báo giá, hãy dán vào Zalo"))
+    .catch(() => showToast("Hãy sao chép báo giá rồi gửi qua Zalo"));
+}
+
 function getQuoteData() {
   const clientName = document.getElementById("clientName").value.trim() || "Dự án chưa đặt tên";
   const typeSelect = document.getElementById("projectType");
@@ -24,7 +48,7 @@ function getQuoteData() {
   const basePrice = Number(selectedOption.dataset.price);
   const baseDays = Number(selectedOption.dataset.days);
 
-  const pages = Math.max(1, parseInt(document.getElementById("pages").value, 10) || 1);
+  const pages = Math.min(MAX_PAGES, Math.max(1, parseInt(document.getElementById("pages").value, 10) || 1));
   const extraPages = Math.max(0, pages - 1);
   const pagesPrice = extraPages * PAGE_UNIT_PRICE;
   const pagesDays = Math.floor(extraPages / 2);
@@ -121,6 +145,7 @@ function deleteQuote(id) {
 
 function clearHistory() {
   if (!history.length) return;
+  if (!confirm("Xóa toàn bộ lịch sử báo giá?")) return;
   history = [];
   localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
   renderHistory();
@@ -139,7 +164,7 @@ function renderHistory() {
   list.innerHTML = history.map(item => `
     <div class="history-item">
       <div>
-        <strong>${item.clientName}</strong>
+        <strong>${escapeHTML(item.clientName)}</strong>
         <div class="history-meta">${item.typeLabel} • ${item.totalDays} ngày • ${item.createdAt}</div>
       </div>
       <div style="display:flex;align-items:center;gap:10px;">
