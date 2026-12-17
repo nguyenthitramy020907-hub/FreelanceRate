@@ -1,103 +1,124 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>UniDev Market - Sàn Tài Nguyên Số Sinh Viên</title>
-  <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CodePulse — Nền tảng Tài nguyên & Mô hình Kinh tế số</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <header class="header">
-    <div class="container nav">
-      <div class="logo">UniDev<span>Market</span></div>
-      <button class="btn btn-primary" onclick="openUploadModal()">+ Đăng tài nguyên</button>
+  <div class="ambient-glow"></div>
+
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand">
+        <span class="brand-mark"></span>
+        <span>CodePulse</span>
+        <span class="pill">Two-Sided + Freemium</span>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-ghost" onclick="exportReportJSON()">Xuất JSON</button>
+        <button class="btn btn-ghost" onclick="resetSessionData()">Reset</button>
+        <button class="btn btn-primary" onclick="openModal()">+ Đăng tài nguyên</button>
+      </div>
     </div>
   </header>
 
-  <section class="hero">
-    <div class="container">
-      <span class="badge-model">Mô hình: Two-sided Platform + Freemium + Creator Economy</span>
-      <h1>Chia sẻ & Định giá tài nguyên học tập CNTT</h1>
-      <p>Tải miễn phí tài liệu cơ bản. Ủng hộ hoặc mở khóa bản Pro để tác giả nhận 80% doanh thu, nền tảng giữ 20% phí vận hành.</p>
-    </div>
-  </section>
+  <main class="wrap">
+    <section class="hero">
+      <p class="eyebrow">DỮ LIỆU THẬT TỪ GITHUB API • THEO DÕI TƯƠNG TÁC THỰC TẾ</p>
+      <h1>Sàn chia sẻ & định giá tài nguyên lập trình</h1>
+      <p class="subtitle">
+        Kết hợp <strong>Freemium</strong> (tải miễn phí tài nguyên mở) và <strong>Two-Sided Platform</strong> (kết nối người tạo nội dung & người dùng, chia sẻ doanh thu minh bạch 80% tác giả / 20% nền tảng).
+      </p>
 
-  <main class="container">
-    <!-- Dashboard Kinh tế số -->
-    <section class="stats-grid">
-      <div class="stat-card">
-        <span class="stat-label">Tổng tài nguyên</span>
-        <strong id="stat-total">0</strong>
-      </div>
-      <div class="stat-card">
-        <span class="stat-label">Lượt tải / mua</span>
-        <strong id="stat-sales">0</strong>
-      </div>
-      <div class="stat-card">
-        <span class="stat-label">Doanh thu sàn (20%)</span>
-        <strong id="stat-platform">0đ</strong>
-      </div>
-      <div class="stat-card">
-        <span class="stat-label">Chi trả tác giả (80%)</span>
-        <strong id="stat-creator">0đ</strong>
+      <div class="sync-bar">
+        <label for="ghQuery">Đồng bộ kho code thật từ GitHub:</label>
+        <input id="ghQuery" type="text" value="algorithms cpp python" placeholder="Từ khóa tìm repo thật trên GitHub..." />
+        <button class="btn btn-secondary" onclick="fetchRealGitHubRepos()">Đồng bộ GitHub API</button>
+        <span id="syncStatus" class="sync-status">Đang tải dữ liệu thật...</span>
       </div>
     </section>
 
-    <!-- Bộ lọc -->
-    <section class="toolbar">
-      <input type="text" id="searchInput" placeholder="Tìm tài liệu, code mẫu (VD: C++, Python, SQL)..." oninput="renderItems()">
-      <div class="filters">
-        <button class="filter-btn active" onclick="setFilter('all', this)">Tất cả</button>
-        <button class="filter-btn" onclick="setFilter('free', this)">Miễn phí</button>
-        <button class="filter-btn" onclick="setFilter('pro', this)">Trả phí (Pro)</button>
+    <section class="metrics">
+      <div class="metric-card">
+        <span class="metric-label">Tài nguyên khả dụng</span>
+        <strong id="mTotal" class="mono">0</strong>
+        <small id="mSource">Nguồn: GitHub API + Local</small>
+      </div>
+      <div class="metric-card">
+        <span class="metric-label">Lượt thao tác thực tế</span>
+        <strong id="mActions" class="mono">0</strong>
+        <small>Tải miễn phí, mở khóa Pro & Tip</small>
+      </div>
+      <div class="metric-card">
+        <span class="metric-label">Doanh thu ghi nhận (thực tế)</span>
+        <strong id="mGross" class="mono">0đ</strong>
+        <small>Chỉ tính khi bấm mua Pro / Tip</small>
+      </div>
+      <div class="metric-card">
+        <span class="metric-label">Phí sàn (20%) / Tác giả (80%)</span>
+        <strong id="mSplit" class="mono">0đ / 0đ</strong>
+        <small>Cơ chế phân chia nền tảng</small>
       </div>
     </section>
 
-    <!-- Danh sách sản phẩm -->
-    <section id="resourceGrid" class="grid"></section>
+    <section class="controls">
+      <input id="searchBox" type="search" placeholder="Lọc theo tên tài nguyên, tác giả hoặc ngôn ngữ..." oninput="renderList()" />
+      <div class="tabs">
+        <button class="tab active" onclick="setTier('all', this)">Tất cả</button>
+        <button class="tab" onclick="setTier('free', this)">Freemium (Miễn phí)</button>
+        <button class="tab" onclick="setTier('pro', this)">Pro (Trả phí)</button>
+      </div>
+    </section>
+
+    <section id="catalogGrid" class="catalog-grid"></section>
+
+    <section class="activity-box">
+      <div class="activity-head">
+        <h2>Nhật ký tương tác thời gian thực</h2>
+        <span class="muted">Lưu cục bộ trên trình duyệt</span>
+      </div>
+      <ul id="activityLog" class="activity-list">
+        <li class="empty-log">Chưa có thao tác nào trong phiên này. Hãy bấm Tải, Mua Pro hoặc Tip để ghi nhận số liệu thật.</li>
+      </ul>
+    </section>
   </main>
 
-  <!-- Modal Đăng tài nguyên (Creator) -->
-  <div id="uploadModal" class="modal">
-    <div class="modal-content">
-      <h2>Đăng tài nguyên mới (Creator)</h2>
-      <form onsubmit="handleUpload(event)">
+  <div id="uploadModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h3>Đăng tài nguyên mới (Vai trò Creator)</h3>
+      <form onsubmit="addUserResource(event)">
         <label>Tên tài nguyên</label>
-        <input type="text" id="newTitle" required placeholder="VD: Tóm tắt Toán rời rạc & Đề mẫu">
-        
-        <label>Tên tác giả</label>
-        <input type="text" id="newAuthor" required placeholder="VD: Trà My">
+        <input id="uTitle" type="text" required placeholder="VD: Cây nhị phân tìm kiếm & minh họa" />
 
-        <label>Danh mục</label>
-        <select id="newCategory">
-          <option value="C++">C++ / OOP</option>
-          <option value="Python">Python</option>
-          <option value="CTDL">Cấu trúc dữ liệu</option>
-          <option value="CSDL">Cơ sở dữ liệu</option>
-          <option value="Web">Web (HTML/CSS/JS)</option>
-        </select>
+        <label>Tên tác giả / Người đăng</label>
+        <input id="uAuthor" type="text" required placeholder="VD: Nguyễn Thị Trà My" />
 
-        <label>Giá bán (VNĐ) — Nhập 0 nếu miễn phí</label>
-        <input type="number" id="newPrice" min="0" value="0" step="1000">
+        <label>Ngôn ngữ / Chủ đề</label>
+        <input id="uLang" type="text" required value="C++" />
+
+        <label>Giá bán (VNĐ) — Nhập 0 để mở miễn phí (Freemium)</label>
+        <input id="uPrice" type="number" min="0" step="1000" value="0" />
+
+        <label>Link GitHub / Tài liệu tham khảo</label>
+        <input id="uUrl" type="url" value="https://github.com" />
 
         <label>Mô tả ngắn</label>
-        <textarea id="newDesc" rows="3" required placeholder="Nội dung gồm những gì..."></textarea>
+        <textarea id="uDesc" rows="3" required placeholder="Mô tả giá trị của tài nguyên..."></textarea>
 
-        <div class="modal-actions">
-          <button type="button" class="btn btn-outline" onclick="closeUploadModal()">Hủy</button>
-          <button type="submit" class="btn btn-primary">Đăng lên sàn</button>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" onclick="closeModal()">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu tài nguyên</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- Toast thông báo -->
   <div id="toast" class="toast"></div>
-
-  <footer class="footer">
-    <p>Sản phẩm demo môn Kinh tế số — Lưu trữ dữ liệu mô phỏng bằng LocalStorage.</p>
-  </footer>
-
   <script src="app.js"></script>
 </body>
 </html>
