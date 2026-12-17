@@ -403,3 +403,7 @@ code {
 .toast.show {
   opacity: 1;
 }
+
+.history-item > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+.right-col, .workspace > * { min-width: 0; }
+.quote-box { overflow-wrap: anywhere; }
