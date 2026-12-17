@@ -3,120 +3,209 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CodePulse — Nền tảng Tài nguyên & Mô hình Kinh tế số</title>
+  <title>DAU GPA Planner — Công cụ Tính GPA & Dự báo Học tập</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="ambient-glow"></div>
+  <div class="ambient"></div>
 
-  <header class="topbar">
-    <div class="wrap topbar-inner">
+  <header class="header">
+    <div class="container header-inner">
       <div class="brand">
-        <span class="brand-mark"></span>
-        <span>CodePulse</span>
-        <span class="pill">Two-Sided + Freemium</span>
+        <span class="dot"></span>
+        <span>DAU GPA Planner</span>
+        <span class="badge">Freemium EdTech</span>
       </div>
-      <div class="topbar-actions">
-        <button class="btn btn-ghost" onclick="exportReportJSON()">Xuất JSON</button>
-        <button class="btn btn-ghost" onclick="resetSessionData()">Reset</button>
-        <button class="btn btn-primary" onclick="openModal()">+ Đăng tài nguyên</button>
+      <div class="actions">
+        <button class="btn btn-ghost" onclick="exportCSV()">Xuất CSV</button>
+        <button class="btn btn-ghost" onclick="clearAllCourses()">Xóa hết</button>
       </div>
     </div>
   </header>
 
-  <main class="wrap">
+  <main class="container">
     <section class="hero">
-      <p class="eyebrow">DỮ LIỆU THẬT TỪ GITHUB API • THEO DÕI TƯƠNG TÁC THỰC TẾ</p>
-      <h1>Sàn chia sẻ & định giá tài nguyên lập trình</h1>
-      <p class="subtitle">
-        Kết hợp <strong>Freemium</strong> (tải miễn phí tài nguyên mở) và <strong>Two-Sided Platform</strong> (kết nối người tạo nội dung & người dùng, chia sẻ doanh thu minh bạch 80% tác giả / 20% nền tảng).
+      <p class="eyebrow">CÔNG CỤ XỬ LÝ SỐ LIỆU THỰC TẾ • ĐH KIẾN TRÚC ĐÀ NẴNG (DAU)</p>
+      <h1>Tính GPA & Dự báo điểm mục tiêu tín chỉ</h1>
+      <p class="lead">
+        Nhập học phần, số tín chỉ và điểm thực tế để tính <strong>GPA tích lũy hệ 4.0</strong>, xếp loại học lực, mô phỏng môn sắp tới, nhận cảnh báo sớm và dự toán điểm cho tín chỉ còn lại.
       </p>
-
-      <div class="sync-bar">
-        <label for="ghQuery">Đồng bộ kho code thật từ GitHub:</label>
-        <input id="ghQuery" type="text" value="algorithms cpp python" placeholder="Từ khóa tìm repo thật trên GitHub..." />
-        <button class="btn btn-secondary" onclick="fetchRealGitHubRepos()">Đồng bộ GitHub API</button>
-        <span id="syncStatus" class="sync-status">Đang tải dữ liệu thật...</span>
-      </div>
     </section>
 
-    <section class="metrics">
-      <div class="metric-card">
-        <span class="metric-label">Tài nguyên khả dụng</span>
-        <strong id="mTotal" class="mono">0</strong>
-        <small id="mSource">Nguồn: GitHub API + Local</small>
-      </div>
-      <div class="metric-card">
-        <span class="metric-label">Lượt thao tác thực tế</span>
-        <strong id="mActions" class="mono">0</strong>
-        <small>Tải miễn phí, mở khóa Pro & Tip</small>
-      </div>
-      <div class="metric-card">
-        <span class="metric-label">Doanh thu ghi nhận (thực tế)</span>
-        <strong id="mGross" class="mono">0đ</strong>
-        <small>Chỉ tính khi bấm mua Pro / Tip</small>
-      </div>
-      <div class="metric-card">
-        <span class="metric-label">Phí sàn (20%) / Tác giả (80%)</span>
-        <strong id="mSplit" class="mono">0đ / 0đ</strong>
-        <small>Cơ chế phân chia nền tảng</small>
-      </div>
-    </section>
-
-    <section class="controls">
-      <input id="searchBox" type="search" placeholder="Lọc theo tên tài nguyên, tác giả hoặc ngôn ngữ..." oninput="renderList()" />
-      <div class="tabs">
-        <button class="tab active" onclick="setTier('all', this)">Tất cả</button>
-        <button class="tab" onclick="setTier('free', this)">Freemium (Miễn phí)</button>
-        <button class="tab" onclick="setTier('pro', this)">Pro (Trả phí)</button>
-      </div>
-    </section>
-
-    <section id="catalogGrid" class="catalog-grid"></section>
-
-    <section class="activity-box">
-      <div class="activity-head">
-        <h2>Nhật ký tương tác thời gian thực</h2>
-        <span class="muted">Lưu cục bộ trên trình duyệt</span>
-      </div>
-      <ul id="activityLog" class="activity-list">
-        <li class="empty-log">Chưa có thao tác nào trong phiên này. Hãy bấm Tải, Mua Pro hoặc Tip để ghi nhận số liệu thật.</li>
+    <!-- Khối cảnh báo thông minh -->
+    <section id="alertBanner" class="alert-panel alert-info" aria-live="polite">
+      <div class="alert-title" id="alertTitle">Trạng thái hệ thống: Sẵn sàng</div>
+      <ul class="alert-list" id="alertList">
+        <li>Chưa có cảnh báo học tập. Hãy nhập học phần hoặc điều chỉnh mục tiêu GPA để kiểm tra.</li>
       </ul>
     </section>
-  </main>
 
-  <div id="uploadModal" class="modal-backdrop">
-    <div class="modal-card">
-      <h3>Đăng tài nguyên mới (Vai trò Creator)</h3>
-      <form onsubmit="addUserResource(event)">
-        <label>Tên tài nguyên</label>
-        <input id="uTitle" type="text" required placeholder="VD: Cây nhị phân tìm kiếm & minh họa" />
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <span class="kpi-label">GPA tích lũy (Hệ 4.0)</span>
+        <strong id="gpa4" class="mono accent">0.00</strong>
+        <small id="rankLabel">Chưa có học phần nào</small>
+      </div>
 
-        <label>Tên tác giả / Người đăng</label>
-        <input id="uAuthor" type="text" required placeholder="VD: Nguyễn Thị Trà My" />
+      <div class="kpi-card">
+        <span class="kpi-label">Điểm trung bình (Hệ 10)</span>
+        <strong id="gpa10" class="mono">0.00</strong>
+        <small id="totalCredits">0 tín chỉ đã nhập</small>
+      </div>
 
-        <label>Ngôn ngữ / Chủ đề</label>
-        <input id="uLang" type="text" required value="C++" />
-
-        <label>Giá bán (VNĐ) — Nhập 0 để mở miễn phí (Freemium)</label>
-        <input id="uPrice" type="number" min="0" step="1000" value="0" />
-
-        <label>Link GitHub / Tài liệu tham khảo</label>
-        <input id="uUrl" type="url" value="https://github.com" />
-
-        <label>Mô tả ngắn</label>
-        <textarea id="uDesc" rows="3" required placeholder="Mô tả giá trị của tài nguyên..."></textarea>
-
-        <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" onclick="closeModal()">Hủy</button>
-          <button type="submit" class="btn btn-primary">Lưu tài nguyên</button>
+      <div class="kpi-card">
+        <span class="kpi-label">Mục tiêu & Tổng tín chỉ khóa</span>
+        <div class="target-row">
+          <label class="sr-only" for="targetGpa">Mục tiêu GPA</label>
+          <input id="targetGpa" type="number" step="0.05" min="0" max="4" value="3.20" class="mono target-input" oninput="recalculate()" title="Mục tiêu GPA hệ 4.0" />
+          <span class="muted">GPA</span>
+          <input id="plannedCredits" type="number" min="1" max="240" value="130" class="mono target-input" oninput="recalculate()" title="Tổng tín chỉ toàn khóa" />
+          <span class="muted">TC</span>
         </div>
-      </form>
-    </div>
-  </div>
+        <small id="forecastText">Nhập môn để xem dự báo</small>
+      </div>
+    </section>
+
+    <section class="workspace">
+      <div class="left-col">
+        <form class="panel" onsubmit="addCourse(event)">
+          <h2>Thêm học phần</h2>
+
+          <label for="scaleMode">Khung quy đổi thang 4</label>
+          <select id="scaleMode" onchange="recalculateAllCourses()">
+            <option value="plus">Chi tiết (+/-): 8.5→4.0 (A), 8.0→3.5 (B+), 7.0→3.0 (B)...</option>
+            <option value="standard">Cơ bản (A/B/C/D/F): 8.5→4.0, 7.0→3.0, 5.5→2.0, 4.0→1.0</option>
+          </select>
+
+          <label for="courseName">Tên học phần</label>
+          <input id="courseName" type="text" required placeholder="VD: Cấu trúc dữ liệu và giải thuật" />
+
+          <div class="two-col">
+            <div>
+              <label for="credits">Số tín chỉ</label>
+              <input id="credits" type="number" min="1" max="15" value="3" required />
+            </div>
+            <div>
+              <label for="inputMode">Cách nhập điểm</label>
+              <select id="inputMode" onchange="toggleScoreInputs()">
+                <option value="direct">Nhập thẳng hệ 10</option>
+                <option value="parts">Tính từ thành phần</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="directBox">
+            <label for="score10">Điểm học phần (Hệ 10)</label>
+            <input id="score10" type="number" step="0.1" min="0" max="10" required placeholder="VD: 8.2" />
+          </div>
+
+          <div id="partsBox" class="parts-box hidden">
+            <div class="three-col">
+              <div>
+                <label for="wProcess">% Quá trình</label>
+                <input id="wProcess" type="number" min="0" max="100" value="20" oninput="syncCalculatedScore()" />
+              </div>
+              <div>
+                <label for="wMid">% Giữa kỳ</label>
+                <input id="wMid" type="number" min="0" max="100" value="20" oninput="syncCalculatedScore()" />
+              </div>
+              <div>
+                <label for="wFinal">% Cuối kỳ</label>
+                <input id="wFinal" type="number" min="0" max="100" value="60" oninput="syncCalculatedScore()" />
+              </div>
+            </div>
+
+            <div class="three-col">
+              <div>
+                <label for="sProcess">Đ.Quá trình</label>
+                <input id="sProcess" type="number" step="0.1" min="0" max="10" value="8.0" oninput="syncCalculatedScore()" />
+              </div>
+              <div>
+                <label for="sMid">Đ.Giữa kỳ</label>
+                <input id="sMid" type="number" step="0.1" min="0" max="10" value="8.0" oninput="syncCalculatedScore()" />
+              </div>
+              <div>
+                <label for="sFinal">Đ.Cuối kỳ</label>
+                <input id="sFinal" type="number" step="0.1" min="0" max="10" value="8.0" oninput="syncCalculatedScore()" />
+              </div>
+            </div>
+
+            <div class="calc-preview mono" id="partsPreview">Tổng trọng số: 100% → Điểm hệ 10: 8.0</div>
+          </div>
+
+          <button type="submit" class="btn btn-primary full-btn">+ Thêm vào bảng điểm</button>
+        </form>
+
+        <div class="panel sim-panel">
+          <h2>Mô phỏng thử 1 môn (What-if)</h2>
+          <p class="muted">Xem thử tác động lên GPA hiện tại mà chưa lưu vào bảng chính.</p>
+          <div class="two-col">
+            <div>
+              <label for="simCredits">Tín chỉ môn thử</label>
+              <input id="simCredits" type="number" min="1" max="15" value="3" oninput="runSimulation()" />
+            </div>
+            <div>
+              <label for="simScore10">Điểm dự kiến (Hệ 10)</label>
+              <input id="simScore10" type="number" step="0.1" min="0" max="10" placeholder="VD: 8.5" oninput="runSimulation()" />
+            </div>
+          </div>
+          <div id="simResult" class="sim-result mono">Nhập điểm dự kiến để xem thử GPA mới.</div>
+        </div>
+      </div>
+
+      <div class="panel table-panel">
+        <div class="table-head">
+          <h2>Bảng điểm học phần</h2>
+          <span id="courseCount" class="mono muted">0 học phần</span>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Học phần</th>
+                <th>TC</th>
+                <th>Hệ 10</th>
+                <th>Hệ 4</th>
+                <th>Điểm chữ</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="courseBody">
+              <tr>
+                <td colspan="6" class="empty">Chưa có học phần nào. Hãy nhập học phần đầu tiên ở cột bên trái.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Phần 3 nâng cấp: Kinh tế số + Cảnh báo vận hành sản phẩm số -->
+    <section class="panel econ-box">
+      <div class="econ-head">
+        <h2>Mô hình kinh tế số & Cảnh báo vận hành sản phẩm số</h2>
+        <span class="pill-warn">Cảnh báo thực tế mô hình</span>
+      </div>
+      <div class="econ-grid">
+        <div>
+          <h3>1. Freemium (Thu hút & Giữ chân)</h3>
+          <p>Cung cấp miễn phí công cụ tính GPA, mô phỏng môn và xuất CSV để người dùng trải nghiệm giá trị ngay, giảm rào cản tiếp cận ban đầu.</p>
+        </div>
+        <div>
+          <h3>2. Cảnh báo dữ liệu & Lưu trữ cục bộ</h3>
+          <p>Dữ liệu hiện lưu trực tiếp trên trình duyệt (<code>localStorage</code>) để bảo vệ quyền riêng tư và không tốn phí server—nhưng sẽ mất nếu xóa cache hoặc đổi thiết bị mà chưa xuất file CSV.</p>
+        </div>
+        <div>
+          <h3>3. Chi phí biên & Bài toán mở rộng (Scaling)</h3>
+          <p>Chi phí phân phối trên web tĩnh gần bằng 0 khi tăng số lượng người dùng. Tuy nhiên, nếu mở rộng sang đồng bộ đa thiết bị, lưu lịch sử nhiều kỳ hoặc thu phí Pro sẽ phát sinh chi phí backend và thanh toán.</p>
+        </div>
+      </div>
+    </section>
+  </main>
 
   <div id="toast" class="toast"></div>
   <script src="app.js"></script>
