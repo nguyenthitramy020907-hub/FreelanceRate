@@ -73,7 +73,10 @@ function getQuoteData() {
   };
 }
 
-function calculate() {
+let hasQuote = false;
+
+function calculate(isFirstLoad) {
+  hasQuote = !isFirstLoad;
   const q = getQuoteData();
 
   document.getElementById("totalPrice").textContent = formatVND(q.totalPrice);
@@ -101,10 +104,13 @@ function calculate() {
     `THỜI GIAN DỰ KIẾN: ${q.totalDays} ngày làm việc`
   ].join("\n");
 
-  document.getElementById("quotePreview").textContent = previewText;
+  document.getElementById("quotePreview").textContent = hasQuote
+    ? previewText
+    : "Nhập thông tin dự án để xem bản báo giá.";
 }
 
 function copyQuote() {
+  if (!hasQuote) return showToast("Chưa có báo giá để sao chép");
   const text = document.getElementById("quotePreview").textContent;
   navigator.clipboard.writeText(text)
     .then(() => showToast("Đã sao chép bản báo giá"))
@@ -112,6 +118,7 @@ function copyQuote() {
 }
 
 function saveQuote() {
+  calculate();
   const q = getQuoteData();
   history.unshift({
     id: Date.now(),
@@ -164,5 +171,5 @@ function renderHistory() {
   `).join("");
 }
 
-calculate();
+calculate(true);
 renderHistory();
