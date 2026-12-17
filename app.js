@@ -1,10 +1,10 @@
-const STORAGE_KEY = "dau_gpa_courses_v3";
-const TARGET_KEY = "dau_gpa_target_v3";
-const SCALE_KEY = "dau_gpa_scale_v3";
+const STORAGE_KEY = "dau_gpa_courses_v4";
+const TARGET_KEY = "dau_gpa_target_v4";
+const SCALE_KEY = "dau_gpa_scale_v4";
 
 let courses = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
 let targetConfig = JSON.parse(localStorage.getItem(TARGET_KEY)) || { targetGpa: 3.2, plannedCredits: 130 };
-let scaleMode = localStorage.getItem(SCALE_KEY) || "plus";
+let scaleMode = localStorage.getItem(SCALE_KEY) || "standard";
 
 document.getElementById("targetGpa").value = targetConfig.targetGpa;
 document.getElementById("plannedCredits").value = targetConfig.plannedCredits;
@@ -20,20 +20,21 @@ function showToast(msg) {
 
 function convertScore(s10, mode = scaleMode) {
   const s = Number(s10);
-  if (mode === "standard") {
+  if (mode === "plus") {
     if (s >= 8.5) return { gpa4: 4.0, letter: "A" };
+    if (s >= 8.0) return { gpa4: 3.5, letter: "B+" };
     if (s >= 7.0) return { gpa4: 3.0, letter: "B" };
+    if (s >= 6.5) return { gpa4: 2.5, letter: "C+" };
     if (s >= 5.5) return { gpa4: 2.0, letter: "C" };
+    if (s >= 5.0) return { gpa4: 1.5, letter: "D+" };
     if (s >= 4.0) return { gpa4: 1.0, letter: "D" };
     return { gpa4: 0.0, letter: "F" };
   }
 
+  // Mặc định: khung quy đổi chuẩn 4 mức (8.5 / 7.0 / 5.5 / 4.0)
   if (s >= 8.5) return { gpa4: 4.0, letter: "A" };
-  if (s >= 8.0) return { gpa4: 3.5, letter: "B+" };
   if (s >= 7.0) return { gpa4: 3.0, letter: "B" };
-  if (s >= 6.5) return { gpa4: 2.5, letter: "C+" };
   if (s >= 5.5) return { gpa4: 2.0, letter: "C" };
-  if (s >= 5.0) return { gpa4: 1.5, letter: "D+" };
   if (s >= 4.0) return { gpa4: 1.0, letter: "D" };
   return { gpa4: 0.0, letter: "F" };
 }
@@ -183,8 +184,8 @@ function runSimulation() {
   const cur = getCurrentTotals();
   const nextCredits = cur.totalCredits + simCredits;
   const nextGpa4 = (cur.weighted4 + simConv.gpa4 * simCredits) / nextCredits;
-  const diff = nextGpa4 - cur.avg4;
-  const sign = diff >= 0 ? "+" : "";
+  const diff = Number(nextGpa4.toFixed(2)) - Number(cur.avg4.toFixed(2));
+  const sign = diff > 0 ? "+" : "";
 
   simEl.textContent = `Môn thử (${simConv.letter} / ${simConv.gpa4.toFixed(1)}) → GPA mới: ${nextGpa4.toFixed(2)} (${sign}${diff.toFixed(2)})`;
 }
@@ -216,7 +217,7 @@ function renderAlerts(totalCredits, weighted4, avg4, targetGpa, plannedCredits) 
       const neededAvg4 = (targetGpa * plannedCredits - weighted4) / remainingCredits;
       if (neededAvg4 > 4.0) {
         severity = "danger";
-        warnings.push(`Mục tiêu GPA ${targetGpa.toFixed(2)} đòi hỏi trung bình ${neededAvg4.toFixed(2)}/4.0 ở ${remainingCredits} TC còn lại (vượt thang 4.0). Hãy hạ mục tiêu hoặc tăng tổng tín chỉ dự kiến.`);
+        warnings.push(`Mục tiêu GPA ${targetGpa.toFixed(2)} đòi hỏi trung bình ${neededAvg4.toFixed(2)}/4.0 ở ${remainingCredits} TC còn lại (vượt thang 4.0). Hãy điều chỉnh mục tiêu hoặc tổng tín chỉ dự kiến.`);
       } else if (neededAvg4 >= 3.5) {
         if (severity !== "danger") severity = "warn";
         warnings.push(`Cần đạt trung bình >= ${neededAvg4.toFixed(2)}/4.0 ở ${remainingCredits} TC còn lại để giữ mục tiêu ${targetGpa.toFixed(2)}.`);
