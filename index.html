@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>UniDev Market - Sàn Tài Nguyên Số Sinh Viên</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="header">
+    <div class="container nav">
+      <div class="logo">UniDev<span>Market</span></div>
+      <button class="btn btn-primary" onclick="openUploadModal()">+ Đăng tài nguyên</button>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="container">
+      <span class="badge-model">Mô hình: Two-sided Platform + Freemium + Creator Economy</span>
+      <h1>Chia sẻ & Định giá tài nguyên học tập CNTT</h1>
+      <p>Tải miễn phí tài liệu cơ bản. Ủng hộ hoặc mở khóa bản Pro để tác giả nhận 80% doanh thu, nền tảng giữ 20% phí vận hành.</p>
+    </div>
+  </section>
+
+  <main class="container">
+    <!-- Dashboard Kinh tế số -->
+    <section class="stats-grid">
+      <div class="stat-card">
+        <span class="stat-label">Tổng tài nguyên</span>
+        <strong id="stat-total">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Lượt tải / mua</span>
+        <strong id="stat-sales">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Doanh thu sàn (20%)</span>
+        <strong id="stat-platform">0đ</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Chi trả tác giả (80%)</span>
+        <strong id="stat-creator">0đ</strong>
+      </div>
+    </section>
+
+    <!-- Bộ lọc -->
+    <section class="toolbar">
+      <input type="text" id="searchInput" placeholder="Tìm tài liệu, code mẫu (VD: C++, Python, SQL)..." oninput="renderItems()">
+      <div class="filters">
+        <button class="filter-btn active" onclick="setFilter('all', this)">Tất cả</button>
+        <button class="filter-btn" onclick="setFilter('free', this)">Miễn phí</button>
+        <button class="filter-btn" onclick="setFilter('pro', this)">Trả phí (Pro)</button>
+      </div>
+    </section>
+
+    <!-- Danh sách sản phẩm -->
+    <section id="resourceGrid" class="grid"></section>
+  </main>
+
+  <!-- Modal Đăng tài nguyên (Creator) -->
+  <div id="uploadModal" class="modal">
+    <div class="modal-content">
+      <h2>Đăng tài nguyên mới (Creator)</h2>
+      <form onsubmit="handleUpload(event)">
+        <label>Tên tài nguyên</label>
+        <input type="text" id="newTitle" required placeholder="VD: Tóm tắt Toán rời rạc & Đề mẫu">
+        
+        <label>Tên tác giả</label>
+        <input type="text" id="newAuthor" required placeholder="VD: Trà My">
+
+        <label>Danh mục</label>
+        <select id="newCategory">
+          <option value="C++">C++ / OOP</option>
+          <option value="Python">Python</option>
+          <option value="CTDL">Cấu trúc dữ liệu</option>
+          <option value="CSDL">Cơ sở dữ liệu</option>
+          <option value="Web">Web (HTML/CSS/JS)</option>
+        </select>
+
+        <label>Giá bán (VNĐ) — Nhập 0 nếu miễn phí</label>
+        <input type="number" id="newPrice" min="0" value="0" step="1000">
+
+        <label>Mô tả ngắn</label>
+        <textarea id="newDesc" rows="3" required placeholder="Nội dung gồm những gì..."></textarea>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" onclick="closeUploadModal()">Hủy</button>
+          <button type="submit" class="btn btn-primary">Đăng lên sàn</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast thông báo -->
+  <div id="toast" class="toast"></div>
+
+  <footer class="footer">
+    <p>Sản phẩm demo môn Kinh tế số — Lưu trữ dữ liệu mô phỏng bằng LocalStorage.</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
