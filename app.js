@@ -1,327 +1,405 @@
-const STORAGE_KEY = "dau_gpa_courses_v4";
-const TARGET_KEY = "dau_gpa_target_v4";
-const SCALE_KEY = "dau_gpa_scale_v4";
-
-let courses = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
-let targetConfig = JSON.parse(localStorage.getItem(TARGET_KEY)) || { targetGpa: 3.2, plannedCredits: 130 };
-let scaleMode = localStorage.getItem(SCALE_KEY) || "standard";
-
-document.getElementById("targetGpa").value = targetConfig.targetGpa;
-document.getElementById("plannedCredits").value = targetConfig.plannedCredits;
-document.getElementById("scaleMode").value = scaleMode;
-
-function showToast(msg) {
-  const el = document.getElementById("toast");
-  el.textContent = msg;
-  el.classList.add("show");
-  clearTimeout(showToast._t);
-  showToast._t = setTimeout(() => el.classList.remove("show"), 2200);
+:root {
+  --bg: #09090b;
+  --panel: #111116;
+  --panel-2: #17171e;
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --text: #f4f4f6;
+  --muted: #a1a1aa;
+  --accent: #34d399;
+  --danger: #f87171;
+  --radius: 14px;
 }
 
-function convertScore(s10, mode = scaleMode) {
-  const s = Number(s10);
-  if (mode === "plus") {
-    if (s >= 8.5) return { gpa4: 4.0, letter: "A" };
-    if (s >= 8.0) return { gpa4: 3.5, letter: "B+" };
-    if (s >= 7.0) return { gpa4: 3.0, letter: "B" };
-    if (s >= 6.5) return { gpa4: 2.5, letter: "C+" };
-    if (s >= 5.5) return { gpa4: 2.0, letter: "C" };
-    if (s >= 5.0) return { gpa4: 1.5, letter: "D+" };
-    if (s >= 4.0) return { gpa4: 1.0, letter: "D" };
-    return { gpa4: 0.0, letter: "F" };
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  line-height: 1.55;
+  min-height: 100vh;
+}
+
+.mono {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+}
+
+.accent {
+  color: var(--accent);
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.ambient {
+  position: fixed;
+  top: -160px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 760px;
+  height: 340px;
+  background: radial-gradient(circle, rgba(52, 211, 153, 0.13), transparent 70%);
+  pointer-events: none;
+}
+
+.container {
+  position: relative;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  backdrop-filter: blur(12px);
+  background: rgba(9, 9, 11, 0.78);
+  border-bottom: 1px solid var(--border);
+}
+
+.header-inner {
+  height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+}
+
+.dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 12px var(--accent);
+}
+
+.badge {
+  font-size: 0.75rem;
+  color: var(--accent);
+  background: rgba(52, 211, 153, 0.12);
+  border: 1px solid rgba(52, 211, 153, 0.28);
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.btn {
+  border: 1px solid transparent;
+  border-radius: 9px;
+  padding: 8px 14px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.15s ease;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: #052e16;
+}
+
+.btn-primary:hover {
+  filter: brightness(1.06);
+}
+
+.btn-ghost {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--muted);
+}
+
+.btn-ghost:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.full-btn {
+  width: 100%;
+  margin-top: 16px;
+  padding: 10px 14px;
+}
+
+.hero {
+  padding: 36px 0 24px;
+}
+
+.eyebrow {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.74rem;
+  letter-spacing: 0.05em;
+  color: var(--accent);
+  margin-bottom: 8px;
+}
+
+.hero h1 {
+  font-size: clamp(1.7rem, 3.4vw, 2.35rem);
+  letter-spacing: -0.02em;
+  margin-bottom: 10px;
+}
+
+.lead {
+  color: var(--muted);
+  max-width: 760px;
+}
+
+.lead strong {
+  color: var(--text);
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: 400px 1fr;
+  gap: 18px;
+  margin-bottom: 24px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .workspace {
+    grid-template-columns: 1fr;
   }
-
-  // Mặc định: khung quy đổi chuẩn 4 mức (8.5 / 7.0 / 5.5 / 4.0)
-  if (s >= 8.5) return { gpa4: 4.0, letter: "A" };
-  if (s >= 7.0) return { gpa4: 3.0, letter: "B" };
-  if (s >= 5.5) return { gpa4: 2.0, letter: "C" };
-  if (s >= 4.0) return { gpa4: 1.0, letter: "D" };
-  return { gpa4: 0.0, letter: "F" };
 }
 
-function getRank(gpa4, hasCourses) {
-  if (!hasCourses) return "Chưa có học phần nào";
-  if (gpa4 >= 3.6) return "Xếp loại: Xuất sắc";
-  if (gpa4 >= 3.2) return "Xếp loại: Giỏi";
-  if (gpa4 >= 2.5) return "Xếp loại: Khá";
-  if (gpa4 >= 2.0) return "Xếp loại: Trung bình";
-  return "Cần cải thiện điểm số";
+.right-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
-function saveCourses() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(courses));
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
 }
 
-function toggleScoreInputs() {
-  const mode = document.getElementById("inputMode").value;
-  const directBox = document.getElementById("directBox");
-  const partsBox = document.getElementById("partsBox");
-  const score10Input = document.getElementById("score10");
-
-  if (mode === "parts") {
-    directBox.classList.add("hidden");
-    partsBox.classList.remove("hidden");
-    score10Input.required = false;
-    syncCalculatedScore();
-  } else {
-    directBox.classList.remove("hidden");
-    partsBox.classList.add("hidden");
-    score10Input.required = true;
-  }
+.kpi-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
-function syncCalculatedScore() {
-  const wP = Number(document.getElementById("wProcess").value) || 0;
-  const wM = Number(document.getElementById("wMid").value) || 0;
-  const wF = Number(document.getElementById("wFinal").value) || 0;
-  const sP = Number(document.getElementById("sProcess").value) || 0;
-  const sM = Number(document.getElementById("sMid").value) || 0;
-  const sF = Number(document.getElementById("sFinal").value) || 0;
-
-  const weightSum = wP + wM + wF;
-  const previewEl = document.getElementById("partsPreview");
-
-  if (weightSum <= 0) {
-    previewEl.textContent = "Cảnh báo: Tổng trọng số phải lớn hơn 0%";
-    return 0;
-  }
-
-  const raw10 = (wP * sP + wM * sM + wF * sF) / weightSum;
-  const rounded10 = Math.round(raw10 * 10) / 10;
-  const warn = weightSum !== 100 ? ` [Cảnh báo: tổng trọng số ${weightSum}% khác 100%]` : "";
-  previewEl.textContent = `Trọng số ${weightSum}% → Điểm hệ 10: ${rounded10.toFixed(1)}${warn}`;
-  return rounded10;
+.kpi-label {
+  font-size: 0.82rem;
+  color: var(--muted);
 }
 
-function recalculateAllCourses() {
-  scaleMode = document.getElementById("scaleMode").value;
-  localStorage.setItem(SCALE_KEY, scaleMode);
-  courses = courses.map(c => {
-    const conv = convertScore(c.score10, scaleMode);
-    return { ...c, gpa4: conv.gpa4, letter: conv.letter };
-  });
-  saveCourses();
-  render();
-  showToast("Đã cập nhật khung quy đổi thang 4");
+.kpi-card strong {
+  font-size: 1.65rem;
 }
 
-function addCourse(e) {
-  e.preventDefault();
-  const name = document.getElementById("courseName").value.trim();
-  const credits = Math.max(1, parseInt(document.getElementById("credits").value, 10) || 1);
-  const mode = document.getElementById("inputMode").value;
-
-  let score10 = 0;
-  if (mode === "parts") {
-    score10 = syncCalculatedScore();
-  } else {
-    score10 = Math.min(10, Math.max(0, parseFloat(document.getElementById("score10").value) || 0));
-  }
-
-  score10 = Math.min(10, Math.max(0, Math.round(score10 * 10) / 10));
-  if (!name) return;
-
-  const { gpa4, letter } = convertScore(score10, scaleMode);
-  courses.push({
-    id: Date.now() + Math.random(),
-    name,
-    credits,
-    score10,
-    gpa4,
-    letter
-  });
-
-  saveCourses();
-  e.target.reset();
-  document.getElementById("credits").value = 3;
-  document.getElementById("inputMode").value = "direct";
-  toggleScoreInputs();
-  document.getElementById("courseName").focus();
-  render();
-  showToast(`Đã thêm "${name}"`);
+.kpi-card small {
+  font-size: 0.8rem;
+  color: var(--muted);
 }
 
-function removeCourse(id) {
-  courses = courses.filter(c => c.id !== id);
-  saveCourses();
-  render();
-  showToast("Đã xóa học phần");
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
 }
 
-function clearAllCourses() {
-  if (!courses.length) return;
-  courses = [];
-  saveCourses();
-  render();
-  showToast("Đã xóa toàn bộ học phần");
+.panel h2 {
+  font-size: 1.05rem;
+  margin-bottom: 8px;
 }
 
-function getCurrentTotals() {
-  const totalCredits = courses.reduce((sum, c) => sum + c.credits, 0);
-  const weighted10 = courses.reduce((sum, c) => sum + c.score10 * c.credits, 0);
-  const weighted4 = courses.reduce((sum, c) => sum + c.gpa4 * c.credits, 0);
-  return {
-    totalCredits,
-    weighted10,
-    weighted4,
-    avg10: totalCredits > 0 ? weighted10 / totalCredits : 0,
-    avg4: totalCredits > 0 ? weighted4 / totalCredits : 0
-  };
+label {
+  display: block;
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin: 12px 0 5px;
 }
 
-function runSimulation() {
-  const simEl = document.getElementById("simResult");
-  const rawScore = document.getElementById("simScore10").value;
-  if (rawScore === "") {
-    simEl.textContent = "Nhập điểm dự kiến để xem thử GPA mới.";
-    return;
-  }
-
-  const simCredits = Math.max(1, parseInt(document.getElementById("simCredits").value, 10) || 1);
-  const simScore10 = Math.min(10, Math.max(0, parseFloat(rawScore) || 0));
-  const simConv = convertScore(simScore10, scaleMode);
-
-  const cur = getCurrentTotals();
-  const nextCredits = cur.totalCredits + simCredits;
-  const nextGpa4 = (cur.weighted4 + simConv.gpa4 * simCredits) / nextCredits;
-  const diff = Number(nextGpa4.toFixed(2)) - Number(cur.avg4.toFixed(2));
-  const sign = diff > 0 ? "+" : "";
-
-  simEl.textContent = `Môn thử (${simConv.letter} / ${simConv.gpa4.toFixed(1)}) → GPA mới: ${nextGpa4.toFixed(2)} (${sign}${diff.toFixed(2)})`;
+input[type="text"],
+input[type="number"],
+select {
+  width: 100%;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 9px 11px;
+  border-radius: 8px;
+  font-size: 0.9rem;
 }
 
-function renderAlerts(totalCredits, weighted4, avg4, targetGpa, plannedCredits) {
-  const banner = document.getElementById("alertBanner");
-  const titleEl = document.getElementById("alertTitle");
-  const listEl = document.getElementById("alertList");
-
-  const failCourses = courses.filter(c => c.score10 < 4.0);
-  const lowCourses = courses.filter(c => c.score10 >= 4.0 && c.score10 < 5.5);
-
-  const warnings = [];
-  let severity = "info";
-
-  if (failCourses.length > 0) {
-    severity = "danger";
-    warnings.push(`Điểm dưới 4.0 (nguy cơ không đạt/học lại): ${failCourses.map(c => `${c.name} (${c.score10.toFixed(1)})`).join(", ")}.`);
-  }
-
-  if (lowCourses.length > 0) {
-    if (severity !== "danger") severity = "warn";
-    warnings.push(`Điểm thấp (4.0–5.4) kéo GPA xuống: ${lowCourses.map(c => `${c.name} (${c.score10.toFixed(1)})`).join(", ")}.`);
-  }
-
-  if (totalCredits > 0) {
-    const remainingCredits = plannedCredits - totalCredits;
-    if (remainingCredits > 0) {
-      const neededAvg4 = (targetGpa * plannedCredits - weighted4) / remainingCredits;
-      if (neededAvg4 > 4.0) {
-        severity = "danger";
-        warnings.push(`Mục tiêu GPA ${targetGpa.toFixed(2)} đòi hỏi trung bình ${neededAvg4.toFixed(2)}/4.0 ở ${remainingCredits} TC còn lại (vượt thang 4.0). Hãy điều chỉnh mục tiêu hoặc tổng tín chỉ dự kiến.`);
-      } else if (neededAvg4 >= 3.5) {
-        if (severity !== "danger") severity = "warn";
-        warnings.push(`Cần đạt trung bình >= ${neededAvg4.toFixed(2)}/4.0 ở ${remainingCredits} TC còn lại để giữ mục tiêu ${targetGpa.toFixed(2)}.`);
-      }
-    } else if (avg4 < targetGpa) {
-      if (severity !== "danger") severity = "warn";
-      warnings.push(`Đã chạm/vượt ${plannedCredits} TC dự kiến nhưng GPA hiện tại (${avg4.toFixed(2)}) vẫn thấp hơn mục tiêu (${targetGpa.toFixed(2)}).`);
-    }
-  }
-
-  banner.className = `alert-panel alert-${severity}`;
-
-  if (warnings.length === 0) {
-    titleEl.textContent = "Trạng thái học tập: An toàn / Chưa phát hiện cảnh báo";
-    listEl.innerHTML = totalCredits === 0
-      ? `<li>Nhập học phần vào bảng bên trái để hệ thống tự động rà soát điểm yếu và tính lộ trình GPA mục tiêu.</li>`
-      : `<li>Tất cả ${courses.length} học phần đã nhập đều trên ngưỡng điểm thấp và mục tiêu GPA đang nằm trong tầm kiểm soát.</li>`;
-    return;
-  }
-
-  titleEl.textContent = severity === "danger"
-    ? `Cảnh báo mức cao (${warnings.length} vấn đề cần chú ý)`
-    : `Lưu ý cần theo dõi (${warnings.length} điểm cần lưu ý)`;
-  listEl.innerHTML = warnings.map(w => `<li>${w}</li>`).join("");
+input:focus,
+select:focus {
+  outline: none;
+  border-color: var(--accent);
 }
 
-function recalculate() {
-  const targetGpa = Math.min(4, Math.max(0, parseFloat(document.getElementById("targetGpa").value) || 0));
-  const plannedCredits = Math.max(1, parseInt(document.getElementById("plannedCredits").value, 10) || 1);
-  targetConfig = { targetGpa, plannedCredits };
-  localStorage.setItem(TARGET_KEY, JSON.stringify(targetConfig));
-
-  const { totalCredits, weighted4, avg10, avg4 } = getCurrentTotals();
-
-  document.getElementById("gpa4").textContent = avg4.toFixed(2);
-  document.getElementById("gpa10").textContent = avg10.toFixed(2);
-  document.getElementById("totalCredits").textContent = `${totalCredits} tín chỉ đã nhập`;
-  document.getElementById("rankLabel").textContent = getRank(avg4, totalCredits > 0);
-
-  const forecastEl = document.getElementById("forecastText");
-  if (totalCredits === 0) {
-    forecastEl.textContent = "Nhập môn để xem dự báo";
-  } else {
-    const remainingCredits = plannedCredits - totalCredits;
-    if (remainingCredits <= 0) {
-      forecastEl.textContent = avg4 >= targetGpa
-        ? "Đã đạt GPA mục tiêu trên tổng tín chỉ đã nhập"
-        : "Chưa đạt GPA mục tiêu trên tổng tín chỉ đã nhập";
-    } else {
-      const neededAvg4 = (targetGpa * plannedCredits - weighted4) / remainingCredits;
-      if (neededAvg4 <= 0) {
-        forecastEl.textContent = `Đã đạt mục tiêu! ${remainingCredits} TC còn lại không cần áp lực tăng điểm`;
-      } else if (neededAvg4 > 4.0) {
-        forecastEl.textContent = `Cần GPA ${neededAvg4.toFixed(2)} ở ${remainingCredits} TC còn lại (vượt thang 4.0)`;
-      } else {
-        forecastEl.textContent = `Cần đạt GPA >= ${neededAvg4.toFixed(2)} ở ${remainingCredits} TC còn lại`;
-      }
-    }
-  }
-
-  renderAlerts(totalCredits, weighted4, avg4, targetGpa, plannedCredits);
-  runSimulation();
+.two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
 }
 
-function render() {
-  const tbody = document.getElementById("courseBody");
-  document.getElementById("courseCount").textContent = `${courses.length} học phần`;
-
-  if (!courses.length) {
-    tbody.innerHTML = `<tr><td colspan="6" class="empty">Chưa có học phần nào. Hãy nhập học phần đầu tiên ở cột bên trái.</td></tr>`;
-  } else {
-    tbody.innerHTML = courses.map(c => {
-      const scoreClass = c.score10 < 4.0 ? "score-fail" : (c.score10 < 5.5 ? "score-low" : "");
-      return `
-        <tr>
-          <td>${c.name}</td>
-          <td class="mono">${c.credits}</td>
-          <td class="mono ${scoreClass}">${c.score10.toFixed(1)}</td>
-          <td class="mono">${c.gpa4.toFixed(1)}</td>
-          <td class="mono">${c.letter}</td>
-          <td><button class="del-btn" title="Xóa" onclick="removeCourse(${c.id})">✕</button></td>
-        </tr>
-      `;
-    }).join("");
-  }
-
-  recalculate();
+.checks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
 }
 
-function exportCSV() {
-  if (!courses.length) {
-    showToast("Chưa có dữ liệu để xuất");
-    return;
-  }
-  const header = "HocPhan,TinChi,DiemHe10,DiemHe4,DiemChu";
-  const rows = courses.map(c => `"${c.name.replace(/"/g, '""')}",${c.credits},${c.score10},${c.gpa4},${c.letter}`);
-  const csv = "\uFEFF" + [header, ...rows].join("\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "dau-bang-diem-gpa.csv";
-  a.click();
-  URL.revokeObjectURL(a.href);
-  showToast("Đã xuất file dau-bang-diem-gpa.csv");
+.check-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  cursor: pointer;
+  color: var(--text);
+  font-size: 0.86rem;
 }
 
-render();
+.check-item span {
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.check-item em {
+  font-style: normal;
+  color: var(--accent);
+  font-size: 0.8rem;
+}
+
+.quote-box {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  font-size: 0.82rem;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  color: var(--text);
+}
+
+.table-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.history-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  font-size: 0.86rem;
+}
+
+.history-meta {
+  color: var(--muted);
+  font-size: 0.78rem;
+  margin-top: 2px;
+}
+
+.del-btn {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.del-btn:hover {
+  color: var(--danger);
+  background: rgba(248, 113, 113, 0.12);
+}
+
+.empty {
+  color: var(--muted);
+  font-size: 0.86rem;
+  padding: 12px 0;
+}
+
+.econ-box {
+  margin-bottom: 52px;
+}
+
+.econ-grid {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.econ-grid h3 {
+  font-size: 0.92rem;
+  margin-bottom: 6px;
+  color: var(--accent);
+}
+
+.econ-grid p {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+code {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.82em;
+  background: var(--panel-2);
+  padding: 1px 5px;
+  border-radius: 5px;
+  color: var(--text);
+}
+
+.toast {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  padding: 10px 15px;
+  border-radius: 9px;
+  font-size: 0.85rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.toast.show {
+  opacity: 1;
+}
