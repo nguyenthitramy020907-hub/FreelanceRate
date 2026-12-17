@@ -1,251 +1,326 @@
-const STORAGE_KEYS = {
-  userItems: "codepulse_real_user_items_v1",
-  stats: "codepulse_real_stats_v1",
-  owned: "codepulse_real_owned_v1",
-  logs: "codepulse_real_logs_v1"
-};
+const STORAGE_KEY = "dau_gpa_courses_v3";
+const TARGET_KEY = "dau_gpa_target_v3";
+const SCALE_KEY = "dau_gpa_scale_v3";
 
-let ghItems = [];
-let userItems = JSON.parse(localStorage.getItem(STORAGE_KEYS.userItems)) || [];
-let stats = JSON.parse(localStorage.getItem(STORAGE_KEYS.stats)) || { actions: 0, gross: 0 };
-let ownedIds = JSON.parse(localStorage.getItem(STORAGE_KEYS.owned)) || [];
-let logs = JSON.parse(localStorage.getItem(STORAGE_KEYS.logs)) || [];
-let activeTier = "all";
+let courses = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+let targetConfig = JSON.parse(localStorage.getItem(TARGET_KEY)) || { targetGpa: 3.2, plannedCredits: 130 };
+let scaleMode = localStorage.getItem(SCALE_KEY) || "plus";
 
-function saveAll() {
-  localStorage.setItem(STORAGE_KEYS.userItems, JSON.stringify(userItems));
-  localStorage.setItem(STORAGE_KEYS.stats, JSON.stringify(stats));
-  localStorage.setItem(STORAGE_KEYS.owned, JSON.stringify(ownedIds));
-  localStorage.setItem(STORAGE_KEYS.logs, JSON.stringify(logs));
-}
-
-function formatVND(n) {
-  return Number(n).toLocaleString("vi-VN") + "đ";
-}
+document.getElementById("targetGpa").value = targetConfig.targetGpa;
+document.getElementById("plannedCredits").value = targetConfig.plannedCredits;
+document.getElementById("scaleMode").value = scaleMode;
 
 function showToast(msg) {
   const el = document.getElementById("toast");
   el.textContent = msg;
   el.classList.add("show");
   clearTimeout(showToast._t);
-  showToast._t = setTimeout(() => el.classList.remove("show"), 2600);
+  showToast._t = setTimeout(() => el.classList.remove("show"), 2200);
 }
 
-function appendLog(text) {
-  const now = new Date().toLocaleTimeString("vi-VN", { hour12: false });
-  logs.unshift(`[${now}] ${text}`);
-  logs = logs.slice(0, 20);
-  saveAll();
-  renderLogs();
-}
-
-function renderLogs() {
-  const ul = document.getElementById("activityLog");
-  if (!logs.length) {
-    ul.innerHTML = `<li class="empty-log">Chưa có thao tác nào trong phiên này. Hãy bấm Tải, Mua Pro hoặc Tip để ghi nhận số liệu thật.</li>`;
-    return;
+function convertScore(s10, mode = scaleMode) {
+  const s = Number(s10);
+  if (mode === "standard") {
+    if (s >= 8.5) return { gpa4: 4.0, letter: "A" };
+    if (s >= 7.0) return { gpa4: 3.0, letter: "B" };
+    if (s >= 5.5) return { gpa4: 2.0, letter: "C" };
+    if (s >= 4.0) return { gpa4: 1.0, letter: "D" };
+    return { gpa4: 0.0, letter: "F" };
   }
-  ul.innerHTML = logs.map(entry => `<li>${entry}</li>`).join("");
+
+  if (s >= 8.5) return { gpa4: 4.0, letter: "A" };
+  if (s >= 8.0) return { gpa4: 3.5, letter: "B+" };
+  if (s >= 7.0) return { gpa4: 3.0, letter: "B" };
+  if (s >= 6.5) return { gpa4: 2.5, letter: "C+" };
+  if (s >= 5.5) return { gpa4: 2.0, letter: "C" };
+  if (s >= 5.0) return { gpa4: 1.5, letter: "D+" };
+  if (s >= 4.0) return { gpa4: 1.0, letter: "D" };
+  return { gpa4: 0.0, letter: "F" };
 }
 
-function allItems() {
-  return [...userItems, ...ghItems];
+function getRank(gpa4, hasCourses) {
+  if (!hasCourses) return "Chưa có học phần nào";
+  if (gpa4 >= 3.6) return "Xếp loại: Xuất sắc";
+  if (gpa4 >= 3.2) return "Xếp loại: Giỏi";
+  if (gpa4 >= 2.5) return "Xếp loại: Khá";
+  if (gpa4 >= 2.0) return "Xếp loại: Trung bình";
+  return "Cần cải thiện điểm số";
 }
 
-function updateMetrics() {
-  const platformFee = Math.round(stats.gross * 0.2);
-  const creatorShare = stats.gross - platformFee;
-  document.getElementById("mTotal").textContent = allItems().length;
-  document.getElementById("mActions").textContent = stats.actions;
-  document.getElementById("mGross").textContent = formatVND(stats.gross);
-  document.getElementById("mSplit").textContent = `${formatVND(platformFee)} / ${formatVND(creatorShare)}`;
+function saveCourses() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(courses));
 }
 
-async function fetchRealGitHubRepos() {
-  const rawQuery = document.getElementById("ghQuery").value.trim() || "algorithms";
-  const statusEl = document.getElementById("syncStatus");
-  statusEl.textContent = "Đang gọi GitHub API...";
+function toggleScoreInputs() {
+  const mode = document.getElementById("inputMode").value;
+  const directBox = document.getElementById("directBox");
+  const partsBox = document.getElementById("partsBox");
+  const score10Input = document.getElementById("score10");
 
-  try {
-    const res = await fetch(`https://api.github.com/search/repositories?q=${encodeURIComponent(rawQuery)}&sort=stars&per_page=6`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-
-    const samplePrices = [0, 25000, 0, 35000, 0, 20000];
-    ghItems = (data.items || []).map((repo, idx) => ({
-      id: `gh-${repo.id}`,
-      title: repo.full_name,
-      author: repo.owner?.login || "GitHub",
-      lang: repo.language || "Open Source",
-      stars: repo.stargazers_count || 0,
-      price: samplePrices[idx] ?? 0,
-      url: repo.html_url,
-      desc: repo.description || "Kho mã nguồn mở công khai trên GitHub."
-    }));
-
-    statusEl.textContent = `Đã đồng bộ ${ghItems.length} repo thật từ GitHub`;
-    renderList();
-    showToast("Đã cập nhật dữ liệu repo thật từ GitHub API");
-  } catch (err) {
-    statusEl.textContent = "Không gọi được GitHub API (giới hạn rate-limit hoặc mất mạng)";
-    showToast("Lỗi kết nối GitHub API — vẫn dùng được tài nguyên tự tạo");
-    renderList();
+  if (mode === "parts") {
+    directBox.classList.add("hidden");
+    partsBox.classList.remove("hidden");
+    score10Input.required = false;
+    syncCalculatedScore();
+  } else {
+    directBox.classList.remove("hidden");
+    partsBox.classList.add("hidden");
+    score10Input.required = true;
   }
 }
 
-function setTier(tier, btn) {
-  activeTier = tier;
-  document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
-  btn.classList.add("active");
-  renderList();
+function syncCalculatedScore() {
+  const wP = Number(document.getElementById("wProcess").value) || 0;
+  const wM = Number(document.getElementById("wMid").value) || 0;
+  const wF = Number(document.getElementById("wFinal").value) || 0;
+  const sP = Number(document.getElementById("sProcess").value) || 0;
+  const sM = Number(document.getElementById("sMid").value) || 0;
+  const sF = Number(document.getElementById("sFinal").value) || 0;
+
+  const weightSum = wP + wM + wF;
+  const previewEl = document.getElementById("partsPreview");
+
+  if (weightSum <= 0) {
+    previewEl.textContent = "Cảnh báo: Tổng trọng số phải lớn hơn 0%";
+    return 0;
+  }
+
+  const raw10 = (wP * sP + wM * sM + wF * sF) / weightSum;
+  const rounded10 = Math.round(raw10 * 10) / 10;
+  const warn = weightSum !== 100 ? ` [Cảnh báo: tổng trọng số ${weightSum}% khác 100%]` : "";
+  previewEl.textContent = `Trọng số ${weightSum}% → Điểm hệ 10: ${rounded10.toFixed(1)}${warn}`;
+  return rounded10;
 }
 
-function renderList() {
-  const q = document.getElementById("searchBox").value.trim().toLowerCase();
-  const grid = document.getElementById("catalogGrid");
+function recalculateAllCourses() {
+  scaleMode = document.getElementById("scaleMode").value;
+  localStorage.setItem(SCALE_KEY, scaleMode);
+  courses = courses.map(c => {
+    const conv = convertScore(c.score10, scaleMode);
+    return { ...c, gpa4: conv.gpa4, letter: conv.letter };
+  });
+  saveCourses();
+  render();
+  showToast("Đã cập nhật khung quy đổi thang 4");
+}
 
-  const list = allItems().filter(item => {
-    const matchesQuery =
-      !q ||
-      item.title.toLowerCase().includes(q) ||
-      item.author.toLowerCase().includes(q) ||
-      item.lang.toLowerCase().includes(q) ||
-      item.desc.toLowerCase().includes(q);
+function addCourse(e) {
+  e.preventDefault();
+  const name = document.getElementById("courseName").value.trim();
+  const credits = Math.max(1, parseInt(document.getElementById("credits").value, 10) || 1);
+  const mode = document.getElementById("inputMode").value;
 
-    if (activeTier === "free") return matchesQuery && item.price === 0;
-    if (activeTier === "pro") return matchesQuery && item.price > 0;
-    return matchesQuery;
+  let score10 = 0;
+  if (mode === "parts") {
+    score10 = syncCalculatedScore();
+  } else {
+    score10 = Math.min(10, Math.max(0, parseFloat(document.getElementById("score10").value) || 0));
+  }
+
+  score10 = Math.min(10, Math.max(0, Math.round(score10 * 10) / 10));
+  if (!name) return;
+
+  const { gpa4, letter } = convertScore(score10, scaleMode);
+  courses.push({
+    id: Date.now() + Math.random(),
+    name,
+    credits,
+    score10,
+    gpa4,
+    letter
   });
 
-  grid.innerHTML = list.map(item => {
-    const isFree = item.price === 0;
-    const isUnlocked = ownedIds.includes(item.id);
-
-    return `
-      <article class="item-card">
-        <div>
-          <div class="item-top">
-            <span class="tag">${item.lang}</span>
-            <span class="tag ${isFree ? "badge-free" : "badge-pro"}">
-              ${isFree ? "Miễn phí" : formatVND(item.price)}
-            </span>
-          </div>
-          <h3 class="item-title">${item.title}</h3>
-          <p class="item-desc">${item.desc}</p>
-          <div class="item-meta">
-            <span>@${item.author}</span>
-            <span>★ ${item.stars ?? "Creator"}</span>
-          </div>
-        </div>
-
-        <div class="item-actions">
-          ${
-            isFree || isUnlocked
-              ? `<a class="btn btn-success btn-main" href="${item.url}" target="_blank" rel="noopener" onclick="recordDownload('${item.id}', '${item.title.replace(/'/g, "")}')">Mở nguồn thật</a>`
-              : `<button class="btn btn-primary btn-main" onclick="unlockPro('${item.id}', '${item.title.replace(/'/g, "")}', ${item.price})">Mở khóa Pro (${formatVND(item.price)})</button>`
-          }
-          <button class="btn btn-secondary" onclick="tipCreator('${item.author.replace(/'/g, "")}', 10000)">Tip 10k</button>
-        </div>
-      </article>
-    `;
-  }).join("");
-
-  updateMetrics();
-}
-
-function recordDownload(id, title) {
-  stats.actions += 1;
-  saveAll();
-  updateMetrics();
-  appendLog(`Truy cập/tải tài nguyên "${title}" (ID: ${id})`);
-}
-
-function unlockPro(id, title, price) {
-  stats.actions += 1;
-  stats.gross += price;
-  if (!ownedIds.includes(id)) ownedIds.push(id);
-  saveAll();
-  renderList();
-  appendLog(`Mở khóa Pro "${title}" — ${formatVND(price)} (Sàn 20%: ${formatVND(price * 0.2)}, Tác giả 80%: ${formatVND(price * 0.8)})`);
-  showToast(`Đã mở khóa "${title}"`);
-}
-
-function tipCreator(author, amount) {
-  stats.actions += 1;
-  stats.gross += amount;
-  saveAll();
-  updateMetrics();
-  appendLog(`Tip ${formatVND(amount)} cho @${author} (Sàn 20%: ${formatVND(amount * 0.2)}, Tác giả 80%: ${formatVND(amount * 0.8)})`);
-  showToast(`Đã ghi nhận Tip ${formatVND(amount)} cho @${author}`);
-}
-
-function openModal() {
-  document.getElementById("uploadModal").classList.add("open");
-}
-
-function closeModal() {
-  document.getElementById("uploadModal").classList.remove("open");
-}
-
-function addUserResource(e) {
-  e.preventDefault();
-  const title = document.getElementById("uTitle").value.trim();
-  const author = document.getElementById("uAuthor").value.trim();
-  const lang = document.getElementById("uLang").value.trim() || "General";
-  const price = Math.max(0, Number(document.getElementById("uPrice").value) || 0);
-  const url = document.getElementById("uUrl").value.trim() || "https://github.com";
-  const desc = document.getElementById("uDesc").value.trim();
-
-  const created = {
-    id: `user-${Date.now()}`,
-    title,
-    author,
-    lang,
-    stars: null,
-    price,
-    url,
-    desc
-  };
-
-  userItems.unshift(created);
-  saveAll();
+  saveCourses();
   e.target.reset();
-  closeModal();
-  renderList();
-  appendLog(`Creator @${author} đăng mới "${title}" (${price === 0 ? "Miễn phí" : formatVND(price)})`);
-  showToast("Đã thêm tài nguyên mới");
+  document.getElementById("credits").value = 3;
+  document.getElementById("inputMode").value = "direct";
+  toggleScoreInputs();
+  document.getElementById("courseName").focus();
+  render();
+  showToast(`Đã thêm "${name}"`);
 }
 
-function exportReportJSON() {
-  const payload = {
-    exportedAt: new Date().toISOString(),
-    businessModel: "Two-sided Platform + Freemium",
-    revenueSplit: { platform: 0.2, creator: 0.8 },
-    stats,
-    platformFee: Math.round(stats.gross * 0.2),
-    creatorShare: stats.gross - Math.round(stats.gross * 0.2),
-    userCreatedResources: userItems,
-    logs
+function removeCourse(id) {
+  courses = courses.filter(c => c.id !== id);
+  saveCourses();
+  render();
+  showToast("Đã xóa học phần");
+}
+
+function clearAllCourses() {
+  if (!courses.length) return;
+  courses = [];
+  saveCourses();
+  render();
+  showToast("Đã xóa toàn bộ học phần");
+}
+
+function getCurrentTotals() {
+  const totalCredits = courses.reduce((sum, c) => sum + c.credits, 0);
+  const weighted10 = courses.reduce((sum, c) => sum + c.score10 * c.credits, 0);
+  const weighted4 = courses.reduce((sum, c) => sum + c.gpa4 * c.credits, 0);
+  return {
+    totalCredits,
+    weighted10,
+    weighted4,
+    avg10: totalCredits > 0 ? weighted10 / totalCredits : 0,
+    avg4: totalCredits > 0 ? weighted4 / totalCredits : 0
   };
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+}
+
+function runSimulation() {
+  const simEl = document.getElementById("simResult");
+  const rawScore = document.getElementById("simScore10").value;
+  if (rawScore === "") {
+    simEl.textContent = "Nhập điểm dự kiến để xem thử GPA mới.";
+    return;
+  }
+
+  const simCredits = Math.max(1, parseInt(document.getElementById("simCredits").value, 10) || 1);
+  const simScore10 = Math.min(10, Math.max(0, parseFloat(rawScore) || 0));
+  const simConv = convertScore(simScore10, scaleMode);
+
+  const cur = getCurrentTotals();
+  const nextCredits = cur.totalCredits + simCredits;
+  const nextGpa4 = (cur.weighted4 + simConv.gpa4 * simCredits) / nextCredits;
+  const diff = nextGpa4 - cur.avg4;
+  const sign = diff >= 0 ? "+" : "";
+
+  simEl.textContent = `Môn thử (${simConv.letter} / ${simConv.gpa4.toFixed(1)}) → GPA mới: ${nextGpa4.toFixed(2)} (${sign}${diff.toFixed(2)})`;
+}
+
+function renderAlerts(totalCredits, weighted4, avg4, targetGpa, plannedCredits) {
+  const banner = document.getElementById("alertBanner");
+  const titleEl = document.getElementById("alertTitle");
+  const listEl = document.getElementById("alertList");
+
+  const failCourses = courses.filter(c => c.score10 < 4.0);
+  const lowCourses = courses.filter(c => c.score10 >= 4.0 && c.score10 < 5.5);
+
+  const warnings = [];
+  let severity = "info";
+
+  if (failCourses.length > 0) {
+    severity = "danger";
+    warnings.push(`Điểm dưới 4.0 (nguy cơ không đạt/học lại): ${failCourses.map(c => `${c.name} (${c.score10.toFixed(1)})`).join(", ")}.`);
+  }
+
+  if (lowCourses.length > 0) {
+    if (severity !== "danger") severity = "warn";
+    warnings.push(`Điểm thấp (4.0–5.4) kéo GPA xuống: ${lowCourses.map(c => `${c.name} (${c.score10.toFixed(1)})`).join(", ")}.`);
+  }
+
+  if (totalCredits > 0) {
+    const remainingCredits = plannedCredits - totalCredits;
+    if (remainingCredits > 0) {
+      const neededAvg4 = (targetGpa * plannedCredits - weighted4) / remainingCredits;
+      if (neededAvg4 > 4.0) {
+        severity = "danger";
+        warnings.push(`Mục tiêu GPA ${targetGpa.toFixed(2)} đòi hỏi trung bình ${neededAvg4.toFixed(2)}/4.0 ở ${remainingCredits} TC còn lại (vượt thang 4.0). Hãy hạ mục tiêu hoặc tăng tổng tín chỉ dự kiến.`);
+      } else if (neededAvg4 >= 3.5) {
+        if (severity !== "danger") severity = "warn";
+        warnings.push(`Cần đạt trung bình >= ${neededAvg4.toFixed(2)}/4.0 ở ${remainingCredits} TC còn lại để giữ mục tiêu ${targetGpa.toFixed(2)}.`);
+      }
+    } else if (avg4 < targetGpa) {
+      if (severity !== "danger") severity = "warn";
+      warnings.push(`Đã chạm/vượt ${plannedCredits} TC dự kiến nhưng GPA hiện tại (${avg4.toFixed(2)}) vẫn thấp hơn mục tiêu (${targetGpa.toFixed(2)}).`);
+    }
+  }
+
+  banner.className = `alert-panel alert-${severity}`;
+
+  if (warnings.length === 0) {
+    titleEl.textContent = "Trạng thái học tập: An toàn / Chưa phát hiện cảnh báo";
+    listEl.innerHTML = totalCredits === 0
+      ? `<li>Nhập học phần vào bảng bên trái để hệ thống tự động rà soát điểm yếu và tính lộ trình GPA mục tiêu.</li>`
+      : `<li>Tất cả ${courses.length} học phần đã nhập đều trên ngưỡng điểm thấp và mục tiêu GPA đang nằm trong tầm kiểm soát.</li>`;
+    return;
+  }
+
+  titleEl.textContent = severity === "danger"
+    ? `Cảnh báo mức cao (${warnings.length} vấn đề cần chú ý)`
+    : `Lưu ý cần theo dõi (${warnings.length} điểm cần lưu ý)`;
+  listEl.innerHTML = warnings.map(w => `<li>${w}</li>`).join("");
+}
+
+function recalculate() {
+  const targetGpa = Math.min(4, Math.max(0, parseFloat(document.getElementById("targetGpa").value) || 0));
+  const plannedCredits = Math.max(1, parseInt(document.getElementById("plannedCredits").value, 10) || 1);
+  targetConfig = { targetGpa, plannedCredits };
+  localStorage.setItem(TARGET_KEY, JSON.stringify(targetConfig));
+
+  const { totalCredits, weighted4, avg10, avg4 } = getCurrentTotals();
+
+  document.getElementById("gpa4").textContent = avg4.toFixed(2);
+  document.getElementById("gpa10").textContent = avg10.toFixed(2);
+  document.getElementById("totalCredits").textContent = `${totalCredits} tín chỉ đã nhập`;
+  document.getElementById("rankLabel").textContent = getRank(avg4, totalCredits > 0);
+
+  const forecastEl = document.getElementById("forecastText");
+  if (totalCredits === 0) {
+    forecastEl.textContent = "Nhập môn để xem dự báo";
+  } else {
+    const remainingCredits = plannedCredits - totalCredits;
+    if (remainingCredits <= 0) {
+      forecastEl.textContent = avg4 >= targetGpa
+        ? "Đã đạt GPA mục tiêu trên tổng tín chỉ đã nhập"
+        : "Chưa đạt GPA mục tiêu trên tổng tín chỉ đã nhập";
+    } else {
+      const neededAvg4 = (targetGpa * plannedCredits - weighted4) / remainingCredits;
+      if (neededAvg4 <= 0) {
+        forecastEl.textContent = `Đã đạt mục tiêu! ${remainingCredits} TC còn lại không cần áp lực tăng điểm`;
+      } else if (neededAvg4 > 4.0) {
+        forecastEl.textContent = `Cần GPA ${neededAvg4.toFixed(2)} ở ${remainingCredits} TC còn lại (vượt thang 4.0)`;
+      } else {
+        forecastEl.textContent = `Cần đạt GPA >= ${neededAvg4.toFixed(2)} ở ${remainingCredits} TC còn lại`;
+      }
+    }
+  }
+
+  renderAlerts(totalCredits, weighted4, avg4, targetGpa, plannedCredits);
+  runSimulation();
+}
+
+function render() {
+  const tbody = document.getElementById("courseBody");
+  document.getElementById("courseCount").textContent = `${courses.length} học phần`;
+
+  if (!courses.length) {
+    tbody.innerHTML = `<tr><td colspan="6" class="empty">Chưa có học phần nào. Hãy nhập học phần đầu tiên ở cột bên trái.</td></tr>`;
+  } else {
+    tbody.innerHTML = courses.map(c => {
+      const scoreClass = c.score10 < 4.0 ? "score-fail" : (c.score10 < 5.5 ? "score-low" : "");
+      return `
+        <tr>
+          <td>${c.name}</td>
+          <td class="mono">${c.credits}</td>
+          <td class="mono ${scoreClass}">${c.score10.toFixed(1)}</td>
+          <td class="mono">${c.gpa4.toFixed(1)}</td>
+          <td class="mono">${c.letter}</td>
+          <td><button class="del-btn" title="Xóa" onclick="removeCourse(${c.id})">✕</button></td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  recalculate();
+}
+
+function exportCSV() {
+  if (!courses.length) {
+    showToast("Chưa có dữ liệu để xuất");
+    return;
+  }
+  const header = "HocPhan,TinChi,DiemHe10,DiemHe4,DiemChu";
+  const rows = courses.map(c => `"${c.name.replace(/"/g, '""')}",${c.credits},${c.score10},${c.gpa4},${c.letter}`);
+  const csv = "\uFEFF" + [header, ...rows].join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "codepulse-kinh-te-so-report.json";
+  a.download = "dau-bang-diem-gpa.csv";
   a.click();
   URL.revokeObjectURL(a.href);
-  showToast("Đã xuất file báo cáo JSON thực tế");
+  showToast("Đã xuất file dau-bang-diem-gpa.csv");
 }
 
-function resetSessionData() {
-  stats = { actions: 0, gross: 0 };
-  ownedIds = [];
-  logs = [];
-  userItems = [];
-  saveAll();
-  renderList();
-  renderLogs();
-  showToast("Đã đưa toàn bộ số liệu về 0");
-}
-
-renderLogs();
-fetchRealGitHubRepos();
+render();
